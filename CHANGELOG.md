@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 - Replace the single tutorial notebook with six independent notebooks covering interactive exploration, movement models, individual variation, environments, batch simulations and analysis.
 
 - Remove unused imports and retired open-space flags, and clean generated artifacts from the source tree.
