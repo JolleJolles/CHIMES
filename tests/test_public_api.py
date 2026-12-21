@@ -3,7 +3,7 @@ import copy
 import unittest
 from unittest.mock import patch
 import chimesim
-from chimesim.agents import BOID
+from chimesim.core.agents import DEFAULT_AGENT_TYPE
 
 
 class PublicAPITests(unittest.TestCase):
@@ -15,7 +15,7 @@ class PublicAPITests(unittest.TestCase):
     def test_gui_dispatch_prefills_resolved_overrides_without_mutating_settings(self):
         settings={'n_reps':2,'seed':5,'agents':{'fish':{'n_default':8}}}
         before=copy.deepcopy(settings)
-        with patch('chimesim.experiment.launch',return_value=None) as launch:
+        with patch('chimesim.output.batch.launch',return_value=None) as launch:
             result=chimesim.simulate(gui=True,settings=settings,n_reps=7,seed=42)
         self.assertIsNone(result)
         resolved=launch.call_args.kwargs['settings']
@@ -28,11 +28,11 @@ class PublicAPITests(unittest.TestCase):
         import sys
         from types import SimpleNamespace
         from unittest.mock import Mock
-        from chimesim import experiment
+        from chimesim.output import batch as experiment
         saved={'output_dir':'/example/run', 'status':'complete'}
         app=Mock(result=saved)
         module=SimpleNamespace(SimulationSetup=Mock(return_value=app))
-        with patch.dict(sys.modules, {'chimesim.ui_simulation':module}):
+        with patch.dict(sys.modules, {'chimesim.interface.batch_setup':module}):
             result=chimesim.simulate(gui=True,settings={'agents':{'A1':{'n':2}}})
         self.assertEqual(result,saved)
         app.mainloop.assert_called_once()
@@ -46,6 +46,6 @@ class PublicAPITests(unittest.TestCase):
             chimesim.simulate(gui='yes')
 
     def test_direct_mode_still_returns_datasets(self):
-        results=chimesim.simulate(n_steps=2,burn_in=0,agent_types=[BOID.clone('fish')],seed=42,verbose=False)
+        results=chimesim.simulate(n_steps=2,burn_in=0,agent_types=[DEFAULT_AGENT_TYPE.clone('fish')],seed=42,verbose=False)
         self.assertEqual(len(results['summary']),2)
         self.assertIn('settings',results)

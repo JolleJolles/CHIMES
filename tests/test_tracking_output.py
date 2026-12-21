@@ -13,7 +13,7 @@ class TrackingOutputTests(unittest.TestCase):
         return settings(source='defaults', agents={
             'A1': {'n': 3, 'speed_scale': 1., 'distributions': {
                 'speed_scale': {'dist': 'uniform', 'low': .7, 'high': 1.3},
-                'social_speed': {'dist': 'uniform', 'low': .1, 'high': .4}}}})
+                'noise': {'dist': 'uniform', 'low': .1, 'high': .4}}}})
 
     def test_trajectories_link_to_static_individuals_and_frame_clock(self):
         result = simulate(settings=self.scenario(), n_steps=3, n_reps=2, burn_in=4, seed=4,
@@ -25,13 +25,37 @@ class TrackingOutputTests(unittest.TestCase):
             individual = assignments[row['set'],row['id']]
             self.assertEqual(individual['agent_type'],'A1')
             self.assertNotIn('speed_scale', row)
-            self.assertNotIn('social_speed', row)
+            self.assertNotIn('noise', row)
             self.assertIn('speed_scale', individual)
-            self.assertIn('social_speed', individual)
+            self.assertIn('noise', individual)
             self.assertEqual(row['frame'], row['t'])
+            self.assertEqual(row['head'], row['heading_rad'])
             self.assertAlmostEqual(row['speed'], (row['vx']**2+row['vy']**2)**.5)
         self.assertEqual(sorted({r['frame'] for r in result['trajectories']}), [5,6,7])
         self.assertEqual(len({(r['set'],r['id'],r['frame']) for r in result['trajectories']}),18)
+
+    def test_subsampling_preserves_native_kinematics_and_repeat_means(self):
+        kwargs = dict(settings=self.scenario(), n_steps=8, burn_in=3, n_reps=2,
+                      seed=4, save_trajectories=True, verbose=False)
+        full = simulate(**kwargs)
+        sparse = simulate(**kwargs, record_every=3)
+        frames = {4, 7, 10}
+        for table in ("summary", "trajectories"):
+            self.assertEqual(sparse[table], [row for row in full[table] if row["frame"] in frames])
+        self.assertEqual(sparse["repeats"], full["repeats"])
+        self.assertEqual(sparse["run"]["record_every"], 3)
+        previous = {}
+        for row in full["trajectories"]:
+            key = row["set"], row["id"]
+            if key in previous:
+                old = previous[key]
+                self.assertAlmostEqual(row["acceleration_x"], row["vx"] - old["vx"])
+                self.assertAlmostEqual(row["speed_change"], row["speed"] - old["speed"])
+                self.assertAlmostEqual(row["turn_rad"], (row["head"] - old["head"] + 3.141592653589793)
+                                       % (2 * 3.141592653589793) - 3.141592653589793)
+            previous[key] = row
+        with self.assertRaises(ValueError):
+            simulate(**kwargs, record_every=0)
 
     def test_repeat_means_match_timeseries_and_work_without_raw_tracks(self):
         result = simulate(settings=self.scenario(), n_steps=4, n_reps=2, burn_in=3, seed=3, verbose=False)
@@ -54,7 +78,9 @@ class TrackingOutputTests(unittest.TestCase):
             self.assertNotEqual(first['output_dir'],second['output_dir'])
             folder=Path(first['output_dir'])
             self.assertEqual(folder.parent,Path(directory).resolve())
-            self.assertTrue((folder/'data_format.json').exists())
+            schema = json.loads((folder/'data_format.json').read_text())
+            self.assertEqual(schema['trajectory_columns'], list(memory['trajectories'][0]))
+            self.assertEqual(schema['trajectory_columns'][:7], ['set', 't', 'id', 'x', 'y', 'head', 'speed'])
             for kind in ['summary','trajectories','individuals','repeats']:
                 disk = list(csv.DictReader((folder/(kind+'.csv')).read_text().splitlines()))
                 self.assertEqual(len(disk),len(memory[kind]))
@@ -81,5 +107,5 @@ class TrackingOutputTests(unittest.TestCase):
                           should_cancel=lambda:next(checks))
         self.assertEqual(result['repeats'][0]['recorded_steps'],0)
         self.assertIsNone(result['repeats'][0]['A1_speed_mean'])
-        with self.assertRaises(ValueError):
-            simulate(settings=self.scenario(), output='one', output_dir='two')
+        with self.assertRaises(TypeError):
+            simulate(settings=self.scenario(), output='one')

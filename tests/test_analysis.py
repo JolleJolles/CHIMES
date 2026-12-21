@@ -4,8 +4,8 @@ os.environ.setdefault('MPLBACKEND','Agg')
 import unittest
 from types import SimpleNamespace
 import numpy as np
-from chimesim import metrics
-from chimesim.environment import Environment
+from chimesim.analysis import metrics
+from chimesim.core.environment import Environment
 
 try:
     import pandas as pd
@@ -85,12 +85,14 @@ class AnalysisTests(unittest.TestCase):
         result=process(source,link_distance=3)
         self.assertEqual(set(result['positions'].id),set(range(6)))
         self.assertEqual(len(result['groups']),4)
+        self.assertTrue(result['positions'].front_rank.notna().all())
+        self.assertTrue(result['positions'].centre_rank.notna().all())
 
     def test_actual_run_folder_and_existing_summary_plots(self):
         import tempfile
         from chimesim import settings, simulate
         from chimesim.analysis import process, load
-        from chimesim.plotting import plot
+        from chimesim.output.plotting import plot
         scenario=settings(source='defaults', environment={'width':100,'height':100,'spawn_radius':10},
                           agents={'A1':{'n':5,'noise':0}})
         with tempfile.TemporaryDirectory() as folder:
@@ -106,7 +108,7 @@ class AnalysisTests(unittest.TestCase):
 
     def test_time_box_density_and_trait_scatter_return_editable_axes(self):
         from chimesim.analysis import process
-        from chimesim.plotting import plot
+        from chimesim.output.plotting import plot
         result=process(self.source(),link_distance=3)
         for kind in ('time','box','density'):
             ax=plot(result,'speed',kind=kind,category=['condition','agent_type'])
@@ -120,7 +122,7 @@ class AnalysisTests(unittest.TestCase):
         plt.close(ax.figure)
 
     def test_time_bins_average_separately_within_repeats(self):
-        from chimesim.plotting import plot
+        from chimesim.output.plotting import plot
         frame=pd.DataFrame(dict(set=['first']*4+['second']*4, rep=[0]*4+[1]*4,
                                 t=[1,2,3,4]*2, speed=[0,2,4,6,10,12,14,16]))
         ax=plot(frame,'speed',category='rep',time_bin=2)

@@ -9,17 +9,30 @@ from unittest.mock import patch
 
 import chimesim
 from chimesim.configuration import flatten, save_session, display_preferences
-from chimesim.experiment import run_experiment
 
 
 class ConfigurationTests(unittest.TestCase):
     def scenario(self):
-        return chimesim.settings(source="defaults", model="zonal",
+        return chimesim.settings(source="defaults", model="couzin2002",
                                  environment={"width": 400, "height": 300, "bounded": False},
                                  agents={"A1": {"n": 3, "repulsion": 5, "orientation": 15, "attraction": 40}})
 
+    def test_partial_configurations_preserve_other_parameters(self):
+        from chimesim.configuration import configuration_part, merge_configuration
+        first = self.scenario()
+        second = chimesim.settings(source=first, environment={"width": 800},
+                                   agents={"A1": {"n": 7}})
+        agents = merge_configuration(first, configuration_part(second, "agents"), "agents")
+        self.assertEqual(agents["width"], 400)
+        self.assertEqual(agents["agents"]["A1"]["n_default"], 7)
+        simulation = merge_configuration(first, configuration_part(second, "simulation"), "simulation")
+        self.assertEqual(simulation["width"], 800)
+        self.assertEqual(simulation["agents"]["A1"]["n_default"], 3)
+        with self.assertRaises(ValueError):
+            merge_configuration(first, configuration_part(second, "agents"), "simulation")
+
     def test_types_have_distinct_defaults_and_preserve_custom_colours(self):
-        from chimesim.agents import TYPE_COLOURS
+        from chimesim.core.agents import TYPE_COLOURS
         scenario=chimesim.settings(source='defaults',agents={name:{'n':2} for name in TYPE_COLOURS})
         self.assertEqual({name:values['color'] for name,values in scenario['agents'].items()},TYPE_COLOURS)
         scenario['agents']['A2']['color']='#123456'
@@ -37,9 +50,9 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_new_display_preferences_survive_session_save(self):
         data=flatten(self.scenario())
-        preferences=dict(cursor_mode='attract',show_individual_variation=True,show_perception_circles=True, boids_perception_radius=55,
+        preferences=dict(cursor_mode='attract',variation_controls_enabled=True,show_perception_circles=True, boids_perception_radius=55,
                          position_palette='plasma',position_statistic='Mean since reset',
-                         position_colour_limits={'Spatial leadership':[-1,1]})
+                         custom_controls=['A1.count'])
         data.update(preferences)
         with tempfile.TemporaryDirectory() as directory, patch('chimesim.configuration._STATE_DIRECTORY',Path(directory)):
             save_session(data)
@@ -48,8 +61,8 @@ class ConfigurationTests(unittest.TestCase):
                 self.assertEqual(restored[key],value)
 
     def test_public_surface_and_scenario_independence(self):
-        self.assertEqual(chimesim.__all__, ["settings", "interactive", "simulate"])
-        for name in ("Model", "Boid", "BOID", "PREY", "PREDATOR", "Environment", "AgentType"):
+        self.assertEqual(chimesim.__all__, ["settings", "interactive", "simulate", "benchmark"])
+        for name in ("Model", "Agent", "DEFAULT_AGENT_TYPE", "PREY", "PREDATOR", "Environment", "AgentType"):
             self.assertFalse(hasattr(chimesim, name), name)
         source = self.scenario()
         original = copy.deepcopy(source)
@@ -76,7 +89,7 @@ class ConfigurationTests(unittest.TestCase):
             self.assertEqual(independent["settings"]["environment"]["width"], 1920)
             self.assertEqual(chimesim.settings(source="defaults")["environment"]["width"], 1920)
 
-    def test_nested_relative_mask_and_legacy_configuration(self):
+    def test_nested_relative_mask_and_flat_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)/"scenario.json"
             scenario = self.scenario()
@@ -107,8 +120,8 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(events[-1]["completed"], events[-1]["total"])
         with tempfile.TemporaryDirectory() as directory:
             written = chimesim.simulate(settings=scenario, conditions=conditions, n_steps=2,
-                                       n_reps=2, burn_in=0, seed=40, save_trajectories=True, output=directory)
-            folder = Path(written["output"])
+                                       n_reps=2, burn_in=0, seed=40, save_trajectories=True, output_dir=directory)
+            folder = Path(written["output_dir"])
             self.assertEqual(written["completed_reps"], 12)
             self.assertEqual(len(json.loads((folder/"conditions.json").read_text())), 6)
             rows = list(csv.DictReader((folder/"summary.csv").read_text().splitlines()))
@@ -136,6 +149,6 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(len(result["conditions"]), 2)
 
     def test_gui_receives_shared_scenario_and_grid(self):
-        with patch("chimesim.experiment.launch") as launch:
+        with patch("chimesim.output.batch.launch") as launch:
             chimesim.simulate(settings=self.scenario(), gui=True, conditions={"agents.A1.n": [2,3]})
         self.assertEqual(launch.call_args.kwargs["conditions"], {"agents.A1.n": [2,3]})

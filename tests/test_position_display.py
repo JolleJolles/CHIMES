@@ -1,16 +1,15 @@
 import os
 import unittest
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import Mock, patch
 
 import numpy as np
 
-from chimesim.agents import AgentType, Boid
-from chimesim.environment import Environment
-from chimesim import metrics
-from chimesim.ui_positions import PositionMeans, PositionHistory, calculate_position_frame, _palette, _indices
+from chimesim.core.agents import AgentType, Agent
+from chimesim.core.environment import Environment
+from chimesim.analysis import metrics
+from chimesim.interface.positions import PositionMeans, PositionHistory, calculate_position_frame, _palette, _indices
 
 
 class PositionDisplayTests(unittest.TestCase):
@@ -33,7 +32,7 @@ class PositionDisplayTests(unittest.TestCase):
 
     def test_largest_group_excludes_opposed_second_group_and_isolates(self):
         t = AgentType('A1')
-        agents = [Boid(i, 10+i, 10, 1 if i<3 else -1, 0, t) for i in range(6)]
+        agents = [Agent(i, 10+i, 10, 1 if i<3 else -1, 0, t) for i in range(6)]
         labels = np.array([0,0,0,1,1,-1])
         result = metrics.largest_group_metrics(agents, Environment(100,100,bounded=True), labels)
         self.assertEqual(result['A1'], (1.,1.))
@@ -43,7 +42,6 @@ class PositionDisplayTests(unittest.TestCase):
 
     def test_palette_is_identical_for_agents_and_history(self):
         obj = PositionHistory.__new__(PositionHistory)
-        obj.colour_limits = {'Spatial leadership':[-1.,1.]}
         obj.palette_var = Mock(get=lambda: 'plasma')
         obj.colour_var = Mock(get=lambda: 'Spatial leadership')
         obj.statistic_var = Mock(get=lambda: 'Instantaneous')
@@ -74,7 +72,7 @@ class PositionDisplayTests(unittest.TestCase):
         obj.closed = False
         obj.signature = None
         obj.last_time = -float('inf')
-        obj.trait_labels = {'r_a':'Perception radius'}
+        obj.trait_labels = {'r_a':'Boids visual range'}
         obj.window = Mock()
         gate = Event()
         original = calculate_position_frame
@@ -82,9 +80,9 @@ class PositionDisplayTests(unittest.TestCase):
             gate.wait(timeout=3)
             return original(*args)
         t = AgentType('A1')
-        agent = Boid(1,10,10,1,0,t)
+        agent = Agent(1,10,10,1,0,t)
         try:
-            with patch('chimesim.ui_positions.calculate_position_frame', delayed):
+            with patch('chimesim.interface.positions.calculate_position_frame', delayed):
                 obj.update([agent], Environment(100,100), 2.5, 1, force=True)
                 future = obj.pending[1]
                 self.assertFalse(future.done())
@@ -105,7 +103,7 @@ class PositionDisplayTests(unittest.TestCase):
 class PositionDisplayGUITests(unittest.TestCase):
     def test_editable_controls_shared_colours_and_background_history(self):
         import tkinter as tk
-        import chimesim.ui_tk as ui
+        import chimesim.interface.interactive as ui
         errors, histories, models = [], [], []
         real_tk, real_history, real_prepare = tk.Tk, ui.PositionHistory, ui._prepare_model
 
@@ -131,7 +129,15 @@ class PositionDisplayGUITests(unittest.TestCase):
             def exercise():
                 try:
                     widgets = list(children(root))
-                    radius_label = next(w for w in widgets if isinstance(w,tk.Label) and w.cget('text')=='Perception radius')
+                    grouping_label = next(w for w in widgets if isinstance(w, tk.Label)
+                                          and w.cget('text') == 'Link distance multiplier')
+                    self.assertIs(grouping_label.winfo_toplevel(), histories[0].window)
+                    grouping_scale = next(w for w in children(grouping_label.master) if isinstance(w, tk.Scale))
+                    grouping_scale.value_entry.delete(0, tk.END)
+                    grouping_scale.value_entry.insert(0, '3.25')
+                    grouping_scale.value_entry.commit_value()
+                    self.assertEqual(grouping_scale.value_entry.get(), '3.25')
+                    radius_label = next(w for w in widgets if isinstance(w,tk.Label) and w.cget('text')=='Boids visual range')
                     scale = next(w for w in children(radius_label.master) if isinstance(w,tk.Scale))
                     entry = scale.value_entry
                     entry.delete(0,tk.END)
@@ -152,19 +158,27 @@ class PositionDisplayGUITests(unittest.TestCase):
                     entry.commit_value()
                     self.assertEqual(entry.get(),'123.456')
                     checks = {w.cget('text'):w for w in widgets if isinstance(w,tk.Checkbutton)}
-                    variation_header=next(w for w in widgets if isinstance(w,tk.Label) and w.cget('text')=='Individual variation')
-                    self.assertEqual(variation_header.master.winfo_manager(),'')
-                    checks['Individual variation'].invoke()
-                    self.assertEqual(variation_header.master.winfo_manager(),'pack')
-                    checks['Individual variation'].invoke()
-                    self.assertEqual(variation_header.master.winfo_manager(),'')
-                    buttons={w.cget('text'):w for w in widgets if isinstance(w,tk.Button)}
-                    buttons['Attract'].invoke()
-                    self.assertEqual(str(buttons['Attract'].cget('relief')),'sunken')
-                    self.assertEqual(str(buttons['Repel'].cget('relief')),'raised')
-                    buttons['Off'].invoke()
-                    checks['Show individual positions'].invoke()
-                    checks['Show perception circles'].invoke()
+                    variation_labels = [w for w in widgets if isinstance(w, tk.Label)
+                                        and w.cget('text') == 'Individual variation']
+                    self.assertEqual(len(variation_labels), 3)
+                    first, second = variation_labels[:2]
+                    def editor(label):
+                        return next(w for w in label.master.master.winfo_children() if w != label.master)
+                    first.event_generate('<ButtonRelease-1>')
+                    self.assertEqual(editor(first).winfo_manager(), 'pack')
+                    self.assertEqual(editor(second).winfo_manager(), '')
+                    first.event_generate('<ButtonRelease-1>')
+                    from tkinter import ttk
+                    cursor = next(w for w in widgets if isinstance(w, ttk.Combobox)
+                                  and tuple(w.cget('values')) == ('Off', 'Repel', 'Attract'))
+                    self.assertEqual(str(cursor.cget('state')), 'readonly')
+                    for mode in ('Attract', 'Off'):
+                        cursor.set(mode)
+                        cursor.event_generate('<<ComboboxSelected>>')
+                        root.update_idletasks()
+                        self.assertEqual(cursor.get(), mode)
+                    checks['Show within-group position history'].invoke()
+                    checks['Show visual range circles'].invoke()
                     next(w for w in widgets if isinstance(w,tk.Button) and w.cget('text')=='Start').invoke()
                     root.after(1000, inspect)
                 except BaseException as exc:
@@ -181,7 +195,7 @@ class PositionDisplayGUITests(unittest.TestCase):
                     h.change_view()
                     widgets = list(children(root))
                     next(w for w in widgets if isinstance(w,tk.Button) and w.cget('text')=='Pause').invoke()
-                    next(w for w in widgets if isinstance(w,tk.Button) and w.cget('text')=='A1 colour').invoke()
+                    next(w for w in widgets if isinstance(w,tk.Button) and w.cget('text')=='1').invoke()
                     self.assertEqual(models[0].agent_types['A1'].color,'#123456')
                     self.assertEqual(h.colour_var.get(),'Type colours')
                     for name,kind in models[0].agent_types.items():
@@ -192,18 +206,42 @@ class PositionDisplayGUITests(unittest.TestCase):
                     base_colours={t.color for t in models[0].agent_types.values()}
                     self.assertEqual(len(base_colours),3)
                     self.assertTrue(set(canvas.itemcget(item,'fill') for item in canvas.find_withtag('agents')) <= base_colours)
+                    from tkinter import ttk
+                    widgets = list(children(root))
+                    arena_colours = next(w for w in widgets if isinstance(w, ttk.Combobox)
+                                         and 'Trait colours' in w.cget('values'))
+                    arena_colours.set('Trait colours')
+                    arena_colours.event_generate('<<ComboboxSelected>>')
+                    root.update_idletasks()
+                    trait_row = next(w.master for w in widgets if isinstance(w, tk.Label)
+                                     and w.cget('text') == 'A1 trait:')
+                    self.assertTrue(trait_row.winfo_ismapped())
+                    trait = next(w for w in children(trait_row) if isinstance(w, ttk.Combobox))
+                    trait.set('Attraction / max range')
+                    trait.event_generate('<<ComboboxSelected>>')
+                    root.update_idletasks()
+                    self.assertEqual(h.colour_var.get(), 'Trait colours')
+                    self.assertTrue(any(canvas.itemcget(item, 'fill') == '#123456'
+                                        for item in canvas.find_withtag('agents')))
+                    h.mode_var.set('Centre distance')
                     h.change_view()
+                    self.assertEqual(h.colour_var.get(), 'Trait colours')
+                    arena_colours.set('Centre distance')
+                    arena_colours.event_generate('<<ComboboxSelected>>')
+                    root.update_idletasks()
                     expected = set(h.colours().values())
                     self.assertTrue(expected)
                     self.assertTrue(set(canvas.itemcget(item,'fill') for item in canvas.find_withtag('agents')) <= expected)
                     self.assertTrue(h.canvas.find_withtag('trait-swatch'))
-                    checks={w.cget('text'):w for w in children(root) if isinstance(w,tk.Checkbutton)}
-                    checks['A1'].invoke()
-                    checks['A1'].invoke()
+                    type_row = next(w.master for w in children(root) if isinstance(w, tk.Label)
+                                    and w.cget('text') == 'Nr of agent types')
+                    arrows = {w.cget('text'): w for w in children(type_row) if isinstance(w, tk.Radiobutton)}
+                    arrows['2'].invoke()
+                    arrows['3'].invoke()
                     self.assertEqual(models[0].agent_types['A1'].color,'#123456')
                     reset=next(w for w in children(root) if isinstance(w,tk.Button) and w.cget('text')=='Reset type colours')
                     reset.invoke()
-                    from chimesim.agents import TYPE_COLOURS
+                    from chimesim.core.agents import TYPE_COLOURS
                     self.assertEqual({name:t.color for name,t in models[0].agent_types.items()},TYPE_COLOURS)
                     next(w for w in children(root) if isinstance(w,tk.Button) and w.cget('text')=='Exit').invoke()
                 except BaseException as exc:

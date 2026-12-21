@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
-from chimesim.ui_events import bind_wheel, wheel_units
+from chimesim.interface.widgets import bind_wheel, wheel_units
 
 
 class PlatformEventTests(unittest.TestCase):

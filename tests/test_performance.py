@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from chimesim import settings, simulate
-from chimesim.performance import workload
+from chimesim.benchmark import workload
 
 
 class PerformanceTests(unittest.TestCase):
@@ -58,8 +58,8 @@ class PerformanceTests(unittest.TestCase):
     def test_streaming_writes_report_for_condition_grid(self):
         with tempfile.TemporaryDirectory() as directory:
             result = simulate(settings=self.scenario(), n_steps=1, n_reps=1, burn_in=0,
-                              conditions={'agents.A1.n':[2,3]}, output=directory, performance=True, seed=4)
-            saved = json.loads((Path(result['output'])/'performance.json').read_text())
+                              conditions={'agents.A1.n':[2,3]}, output_dir=directory, performance=True, seed=4)
+            saved = json.loads((Path(result['output_dir'])/'performance.json').read_text())
             self.assertEqual(saved, result['performance'])
             self.assertEqual(saved['completed_steps'], 2)
             self.assertEqual(saved['agent_updates'], 5)
@@ -68,6 +68,6 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(workload(2., 1., 10, 100)['steps_per_minute'], 300.)
         with self.assertRaises(TypeError):
             simulate(settings=self.scenario(), performance='yes')
-        with patch('chimesim.experiment.launch') as launch:
+        with patch('chimesim.output.batch.launch') as launch:
             simulate(settings=self.scenario(), gui=True, performance=True)
         self.assertTrue(launch.call_args.kwargs['performance'])

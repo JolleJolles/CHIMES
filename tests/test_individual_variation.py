@@ -3,8 +3,8 @@ import unittest
 
 import numpy as np
 
-from chimesim.agents import AgentType, _values_to_colors
-from chimesim.model import Model
+from chimesim.core.agents import AgentType, _values_to_colors
+from chimesim.core.simulation import Model
 
 
 class IndividualVariationTests(unittest.TestCase):
@@ -58,11 +58,11 @@ class IndividualVariationTests(unittest.TestCase):
 
     def test_bounded_normal_configuration_roundtrip_and_seed(self):
         kind = AgentType("A1")
-        kind.set_distribution("social_speed", mean=.5, std=.3, clip=(0, 1), truncate=True)
+        kind.set_distribution("noise", mean=.5, std=.3, clip=(0, 1), truncate=True)
         restored = AgentType.from_dict("A1", kind.to_dict())
         self.assertEqual(restored.to_dict(), kind.to_dict())
-        np.testing.assert_array_equal(kind._sample(50, np.random.default_rng(5))["social_speed"],
-                                      restored._sample(50, np.random.default_rng(5))["social_speed"])
+        np.testing.assert_array_equal(kind._sample(50, np.random.default_rng(5))["noise"],
+                                      restored._sample(50, np.random.default_rng(5))["noise"])
 
     def test_apply_keeps_positions_and_other_traits(self):
         model, kind = self.model()
@@ -112,8 +112,8 @@ class IndividualVariationTests(unittest.TestCase):
         self.assertGreater(len({a.color for a in model.all_agents}), 1)
         kind.color_by = "flee_dist"
         kind.update_colors(model.all_agents)
-        self.assertEqual(len({a.color for a in model.all_agents}), 1)
-        self.assertEqual(len(set(kind._colorbar)), 1)
+        self.assertTrue(all(a.color is None for a in model.all_agents))
+        self.assertFalse(kind.has_colorbar)
         self.assertEqual(previous, [a.individual for a in model.all_agents])
         kind.color_by = None
         kind.update_colors(model.all_agents)

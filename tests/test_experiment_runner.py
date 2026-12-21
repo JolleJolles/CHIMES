@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from chimesim import simulate
-from chimesim.experiment import run_experiment
+from chimesim.output.batch import run_experiment
 
 
 class SimulationSetupTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class SimulationSetupTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             events=[]
             result=run_experiment(settings,directory,progress=events.append)
-            folder=Path(result['output'])
+            folder=Path(result['output_dir'])
             self.assertEqual(result['status'],'complete')
             self.assertEqual(result['completed_reps'],2)
             self.assertEqual(result['completed_steps'],12)
@@ -56,7 +56,7 @@ class SimulationSetupTests(unittest.TestCase):
             result=run_experiment(self.settings(),directory,should_cancel=lambda:True)
             self.assertEqual(result['status'],'cancelled')
             self.assertEqual(result['completed_steps'],0)
-            self.assertTrue((Path(result['output'])/'settings.json').exists())
+            self.assertTrue((Path(result['output_dir'])/'settings.json').exists())
 
     def test_failure_preserves_status_and_output_is_never_overwritten(self):
         settings=self.settings();settings['mask']='does-not-exist.png'
@@ -66,4 +66,4 @@ class SimulationSetupTests(unittest.TestCase):
             self.assertEqual(json.loads((folder/'status.json').read_text())['status'],'failed')
             a=run_experiment(self.settings(),directory)
             b=run_experiment(self.settings(),directory)
-            self.assertNotEqual(a['output'],b['output'])
+            self.assertNotEqual(a['output_dir'],b['output_dir'])

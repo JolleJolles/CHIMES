@@ -1,6 +1,6 @@
 """Mouse recording headings and velocities use sampled model-step motion."""
 import unittest
-from chimesim.recording import MouseTrajectory
+from chimesim.interface.widgets import MouseTrajectory
 
 
 class MouseRecordingTests(unittest.TestCase):

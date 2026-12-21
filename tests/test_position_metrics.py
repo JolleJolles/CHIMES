@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from chimesim.environment import Environment
-from chimesim import metrics
+from chimesim.core.environment import Environment
+from chimesim.analysis import metrics
 
 
 def agents(points, velocity=(1, 0)):
