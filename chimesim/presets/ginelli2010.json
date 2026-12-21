@@ -1,0 +1,54 @@
+{
+  "agents": {
+    "A1": {
+      "alignment_weight": 1.0,
+      "attraction_start": 10.0,
+      "captures": [],
+      "cohesion_weight": 1.0,
+      "color": "#4c78a8",
+      "color_by": null,
+      "colormap": "viridis",
+      "distributions": {},
+      "flee_dist": 100.0,
+      "flees": [],
+      "heading_noise_memory": 0.0,
+      "information_weight": 0.0,
+      "interaction_model": "ginelli2010",
+      "max_turn": 0.6283185307179586,
+      "n_default": 256,
+      "noise": 0.1,
+      "preferred_direction": 0.0,
+      "pursues": [],
+      "r_a": 75,
+      "r_o": 30.0,
+      "r_r": 10.0,
+      "restricted": true,
+      "separation_weight": 1.5,
+      "size": 7,
+      "size_multiplier": 1.0,
+      "speed_scale": 1.0,
+      "visual_range_multiplier": 1.0,
+      "vector_noise": 0.3
+    }
+  },
+  "environment": {
+    "bounded": false,
+    "height": 480,
+    "mask": null,
+    "spawn_radius": null,
+    "thigmotaxis": 0.0,
+    "wall_avoid_radius": 50.0,
+    "wall_shapes": [],
+    "wall_strength": 6.0,
+    "width": 480
+  },
+  "model": "ginelli2010",
+  "movement": {
+    "capture_distance": 10.0,
+    "desired_speed": 15.0,
+    "fov_deg": 360.0,
+    "min_speed": 0.0,
+    "repulsion_fov_deg": null,
+    "visual_range": 200.0
+  }
+}
