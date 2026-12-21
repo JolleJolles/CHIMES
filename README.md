@@ -61,9 +61,9 @@ Load saved settings or configure basic agent, arena and movement values, then pr
 
 ```python
 scenario = chimesim.settings(
-    source="defaults", model="zonal",
+    source="defaults", model="couzin2002",
     environment={"width": 1200, "height": 800, "bounded": True},
-    agents={"A1": {"n": 100, "speed_scale": 1.0}},
+    agents={"A1": {"restricted": False, "n": 100, "speed_scale": 1.0}},
 )
 results = chimesim.simulate(settings=scenario, n_steps=1000, n_reps=5, seed=42,
                             save_trajectories=True)
@@ -77,9 +77,10 @@ Use `conditions={"agents.A1.speed_scale": [0.5, 1, 1.5]}` for a parameter grid, 
 
 - [Model guide](docs/models.md): named 2D models, overlapping zones, restricted controls and implementation assumptions.
 - [User guide](docs/usage.md): controls, parameters, heterogeneity, environments, metrics and recording.
-- [Tutorial notebook](CHIMESim_tutorial.ipynb): interactive and Python examples. Optional notebook dependencies: `python -m pip install -e '.[notebook]'`.
+- [Code organisation](docs/architecture.md): package structure and the scientific movement update sequence.
+- [Tutorial notebooks](tutorials/README.md): independently runnable examples for interactive exploration, headless simulations and analysis.
 - [Roadmap and changelog](CHANGELOG.md): planned work and development history.
 
-CHIMES includes Couzin-style zonal models, overlapping zones, Vicsek alignment, Reynolds-style Boids and Voronoi-filtered zones. These are documented 2D implementations; force-based and vision-based models are planned.
+CHIMES includes Couzin-style zonal models, Vicsek and topological alignment, Reynolds-inspired Boids, and variable-speed models by Hemelrijk & Hildenbrandt and Klamser et al. Compatible model extensions include overlapping zones and visual neighbourhood selection.
 
 Created and maintained by **Jolle Jolles**, Tenured Research Scientist at **CEAB-CSIC** in Catalonia, Spain. Released under the [MIT licence](LICENSE).

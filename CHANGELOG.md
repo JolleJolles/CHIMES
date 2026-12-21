@@ -2,7 +2,139 @@
 
 ## [Unreleased]
 
-No changes yet.
+- Replace the single tutorial notebook with six independent notebooks covering interactive exploration, movement models, individual variation, environments, batch simulations and analysis.
+
+- Remove unused imports and retired open-space flags, and clean generated artifacts from the source tree.
+
+- Separate the interactive settings panel from session orchestration, organise configuration sections and consolidate shared velocity movement in the simulation engine.
+
+- Consolidate configuration library management, individual kinematics and perception circle drawing into their respective existing modules. Replace the standalone example benchmark script with the packaged benchmark command.
+
+- Compact the Settings controls and load library configurations directly when selected.
+
+- Keep Ballerini, Klamser and Hemelrijk agents inside the arena using shared boundary movement and consistent periodic geometry.
+
+- Add Ballerini et al. (2008) planar alignment model and reference preset with metric or fixed-number neighbourhoods, optional weighting and cursor predator perturbation.
+
+- Add Ginelli & Chaté (2010) metric-free alignment with vectorial noise, shared heading sums and visual neighbourhood selection in compatible Full-mode models.
+
+- Consolidate overlapping zones into Couzin 2002 Full mode and move Voronoi selection into shared perception. Add nearest-neighbour filtering, the planar Hemelrijk & Hildenbrandt (2008) model and a draft scientific model framework.
+
+- Remove the hybrid longitudinal speed extension from zonal models, retaining the published Klamser variable-speed model.
+
+- Add the Klamser et al. (2021) variable-speed model, paper-based parameter preset, and collapsible agent interaction and movement sections.
+
+- Name the Vicsek and Reynolds-inspired model source files `vicsek1995.py` and `reynolds1987.py`.
+
+- Clarify movement model provenance in the selectors, model details and scientific source modules, including Reynolds-inspired Boids and the CHIMES Voronoi hybrid.
+
+- Add a user-accessible settings library with scenario, movement, environment and interface categories, bundled startup files, configurable location and automatic discovery of saved configurations.
+
+- Apply zone attraction to the accessible region and direct repelled agents towards its nearest exit, including from the centre.
+
+- Separate zone gradient width from boundary steering radius and expose model-specific local Boids steering multipliers.
+
+- Apply full environmental multipliers throughout gradient zones, fading only outside their borders.
+
+- Clarify the resource response radius label and add Structures, Zones and Resources to the Windows menu.
+
+- Apply settings to all resources at once, use current form values for new resources, and preserve the resource configuration window position.
+
+- Add structures with signed steering, accessible environmental zones with local trait multipliers and distance gradients, and stationary resources with depletion, replenishment and informed goal-directed movement.
+
+- Move pursuit, fleeing and capture rules into `core/predation.py`.
+
+- Keep the macOS Simulation and Windows menus available when switching panels or reopening a scenario.
+
+- Implement the Couzin 2005 informed-direction equation, per-type and individual preferences and information weights, and a bundled leadership example in both interfaces.
+
+- Give Couzin 2002, the overlapping-zone variant and Couzin 2005 separate model modules with shared zonal calculations and explicit rule differences.
+
+- Remove obsolete parameter and model aliases, use explicit named models and extension settings, and standardise Python source spacing.
+
+- Integrate General movement into the collapsible Controls panel directly below Model, simplifying the window layout.
+
+- Allow custom display labels for selected teaching-controller controls, saved with interface configurations.
+
+- Reorganise source into core simulation, movement models, analysis, output and interface packages. Rename the individual state class to Agent, isolate trait heterogeneity, consolidate settings and benchmarking, and extract the scientific rules and interface components.
+
+- Remove the obsolete acceleration-limit parameter from current configurations and trait exports.
+- Use largest-group polarisation and cohesion consistently in simulation summaries, omit undefined observations from repeat means, and preserve the grouping threshold in scenarios. Correct positional scores for tied largest groups in post-processing.
+- Share native-step trajectory and kinematics calculations between headless and interactive recording; retain interactive event columns.
+- Centralise fallback settings and scientific validation, and fix automatic session saving with custom controller preferences.
+
+- Accelerate movement by calculating viewing angles only for eligible neighbours, vectorising Voronoi edge selection and reducing Boids array operations. Skip distance-field setup for empty arenas.
+- Warm up headless benchmarks before measuring recording throughput, with an option to include setup and burn-in for complete-run measurements.
+
+- Shorten default benchmarks, report workload and estimated remaining time, save results incrementally and isolate interactive Tk measurements from plotting backends.
+
+- Add a searchable, reorderable custom controller for teaching and demonstrations, window visibility checkmarks, simulation-only view, and independently saveable interface configurations.
+
+- Add automatic simulation completion timing and an automated benchmark for headless throughput and interactive frame rates across model, population and arena settings, with CSV/JSON export and an example plotting script.
+
+- Bundle JSON defaults for all six models and example scenarios for schooling and exploratory milling. Load model defaults on model selection and expose an example selector.
+
+- Add Initial conditions controls for dispersed and clustered spawning, and click-to-place agents with random headings while paused or running.
+
+- Add configurable simulation output intervals and export native-step displacement, acceleration, speed change and turning while preserving full-step repeat means.
+
+- Save and open complete scenarios, agent configurations or simulation configurations independently in both interfaces. Validate combined settings before applying a partial configuration.
+
+- Clarify scenario and model resets, streamline agent controls, and keep visual range caps from overwriting configured interaction radii.
+
+- Give each agent type its own diagram and individual variation toggles. Mark the diagram’s visual range with a dashed outline and a numeric label.
+
+- Group trait colouring with Individual variation, use type colours for uniform traits, and use full relative scales for centre distance and spatial leadership.
+
+- Rename Information to Live group metrics.
+
+- Rename Individual positions to Within-group position history and explain how to read its rows and colours.
+
+- Reuse visual range circles as agents move and draw outlines only to reduce redraw work.
+
+- Clip agent bodies to the arena and wrap parts of their silhouettes across periodic boundaries. Add a range circle visibility slider.
+
+- Add collapsible Controls sections and remember which sections are expanded.
+
+- Change the agent-type count by one per arrow click.
+
+- Start interactive windows in a layout anchored near the upper-left corner of the screen.
+
+- Copy the first active type’s current settings and population count whenever the agent-type count increases, including when adding a previously removed type.
+
+- Use consistent Open, Save, Remove, Undo and Export labels. Show active colouring traits and position score ranges, and let users fit palette limits to the current scores.
+- Add independent, saved visibility toggles for the five Information plots.
+
+- Move the spatial grouping multiplier to Individual positions, explain how it links agents, and show the current link distance and group count.
+
+- Move zoom and Fit arena to the Simulation toolbar and show the mouse and trackpad gestures beside them.
+
+- Move the individual variation toggle to the top of General movement settings. It controls whether agent-type panels show their distribution editors.
+
+- Replace model restriction checkboxes with a parameter options selector and explain the assumptions of each mode in both GUIs.
+
+- Add an agent-type count box, a Controls visibility toggle and an optional spatial unit beside arena dimensions. Label the toggle for individual variation controls.
+
+- Organise Controls into Settings, Simulation, Arena, Environment, Agents, Model, Display, Colours and Recording.
+
+- Recheck current distances before drawing cached visual-neighbour links. Match the strict Boids range boundary and clarify visual range terminology.
+
+- Show effective visual range circles for Boids and all zonal models, and use the same distance cutoff for visual-neighbour links. Label the Boids control Boids visual range.
+
+- Put swaRmverse tracking columns first in simulation exports and provide `head` as a radians heading alongside `heading_rad`.
+
+- Clip visual range circles at the arena border and show wrapped portions inside periodic arenas.
+
+- Suppress visual-neighbour links when a wall blocks the current line between agents. Refresh visibility after wall edits.
+
+- Copy the first active agent type’s settings and population count when adding a new type.
+
+- Draw filled polygon walls by clicking their corners in the arena.
+
+- Load a fresh scenario with built-in defaults from Controls. Press Space to play or pause and Right Arrow to advance one timestep while paused.
+
+- Show the active cursor mode in an Off / Repel / Attract dropdown. Place Trail length directly below Show trajectory trails.
+- Hide Controls and agent-type panels when closed. Reopen them from the Windows menu and use the agent-type checkboxes to change the population.
 
 ## [0.3.0] - 2026-10-25
 

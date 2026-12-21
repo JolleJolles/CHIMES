@@ -20,7 +20,8 @@ masks = ["Pillow"]
 analysis = ["pandas", "matplotlib"]
 
 [project.scripts]
-chimesim-simulate = "chimesim.experiment:main"
+chimesim-simulate = "chimesim.output.batch:main"
+chimesim-benchmark = "chimesim.benchmark:main"
 
 [project.urls]
 Homepage = "https://github.com/JolleJolles/CHIMES"
@@ -32,3 +33,6 @@ Repository = "https://github.com/JolleJolles/CHIMES"
 include = ["chimesim*"]
 
 # Tkinter is only required by the interactive GUI and is installed with Python.
+
+[tool.setuptools.package-data]
+chimesim = ["presets/*.json"]
