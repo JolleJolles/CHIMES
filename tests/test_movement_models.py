@@ -7,10 +7,10 @@ import unittest
 from unittest.mock import patch
 import numpy as np
 import chimesim
-from chimesim.agents import AgentType
-from chimesim.environment import Environment
-from chimesim.model import Model
-from chimesim.model_registry import MODELS, model_id
+from chimesim.core.agents import AgentType
+from chimesim.core.environment import Environment
+from chimesim.core.simulation import Model
+from chimesim.models import ALL_OPTIONS, CORE_OPTIONS, MODELS, model_id
 
 
 class MovementModelsTests(unittest.TestCase):
@@ -28,26 +28,44 @@ class MovementModelsTests(unittest.TestCase):
     def test_overlapping_zones_include_same_neighbour_twice(self):
         angles = []
         for kind in ('couzin2002', 'zonal_overlap', 'couzin2005'):
-            m, a, _ = self.pair(kind)
+            m, a, _ = self.pair("couzin2002" if kind == "zonal_overlap" else kind)
+            if kind == "zonal_overlap":
+                m.agent_types["A1"].restricted = False
+                m.agent_types["A1"].attraction_start = 0
             m.step(desired_speed=1, fov_deg=360)
             angles.append(a.heading)
         # Exclusive zones align; overlap adds approach; 2005 also includes own heading.
         np.testing.assert_allclose(angles, [math.pi / 2, math.pi / 4, math.atan2(1, 2)])
 
+    def test_couzin2005_informed_direction_normalises_social_vector(self):
+        model, focal, other = self.pair('couzin2005', information_weight=1., preferred_direction=math.pi / 2)
+        model.step(desired_speed=1, fov_deg=360)
+        social = np.array([2., 1.]) / math.sqrt(5)
+        expected = math.atan2(social[1] + 1., social[0])
+        self.assertAlmostEqual(focal.heading, expected)
+
+    def test_couzin2005_direction_without_neighbours_and_zero_weight(self):
+        for weight, expected in ((0., 0.), (1., math.pi / 4)):
+            model, focal, other = self.pair('couzin2005', information_weight=weight, preferred_direction=math.pi / 2)
+            other.x = 350
+            model.step(desired_speed=1, fov_deg=360)
+            self.assertAlmostEqual(focal.heading, expected)
+
     def test_overlap_can_be_removed_by_moving_inner_radius(self):
-        m, a, _ = self.pair('zonal_overlap', attraction_start=40)
+        m, a, _ = self.pair('couzin2002', restricted=False, attraction_start=40)
         m.step(desired_speed=1, fov_deg=360)
         self.assertAlmostEqual(a.heading, math.pi / 2)
 
     def test_disjoint_overlap_matches_couzin_when_boundaries_are_equal(self):
         states=[]
         for kind in ('couzin2002','zonal_overlap'):
-            m,a,b=self.pair(kind, attraction_start=60)
+            m,a,b=self.pair("couzin2002", attraction_start=60)
+            if kind == "zonal_overlap": m.agent_types["A1"].restricted = False
             # A rear neighbour inside avoidance should be perceived in both,
             # even with a narrower main FOV and an irrelevant zero visual cutoff.
             m.agent_types['A1'].r_r=30
             b.x=80
-            m.step(desired_speed=1,fov_deg=120,visual_range=0)
+            m.step(desired_speed=1,fov_deg=120,repulsion_fov_deg=360)
             states.append((a.x,a.y,a.dx,a.dy))
         np.testing.assert_allclose(*states)
 
@@ -63,7 +81,8 @@ class MovementModelsTests(unittest.TestCase):
 
     def test_repulsion_still_has_priority_in_both_overlap_models(self):
         for kind in ('zonal_overlap', 'couzin2005'):
-            m, a, _ = self.pair(kind)
+            m, a, _ = self.pair("couzin2002" if kind == "zonal_overlap" else kind)
+            if kind == "zonal_overlap": m.agent_types["A1"].restricted = False
             t = m.agent_types['A1']; t.r_r = 30; t.attraction_start = 30
             m.step(desired_speed=1, fov_deg=360)
             self.assertAlmostEqual(abs(a.heading), math.pi)
@@ -79,7 +98,7 @@ class MovementModelsTests(unittest.TestCase):
     def test_vicsek_uniform_noise_has_specified_full_width(self):
         m, a, _ = self.pair('vicsek')
         m.groups['A1'].pop()
-        t=m.agent_types['A1'];t.noise=.8;t.max_turn=0;t.heading_noise_memory=100;t.social_speed=1;t.speed_noise=1
+        t=m.agent_types['A1'];t.noise=.8;t.max_turn=0;t.heading_noise_memory=100
         turns=[]
         for _ in range(1200):
             previous=a.heading
@@ -98,7 +117,7 @@ class MovementModelsTests(unittest.TestCase):
 
     def test_restricted_couzin_ignores_speed_memory_and_detection_extensions(self):
         for kind in ('couzin2002','couzin2005'):
-            m,a,_=self.pair(kind, social_speed=1, speed_noise=1, heading_noise_memory=100)
+            m,a,_=self.pair(kind, heading_noise_memory=100)
             m.step(desired_speed=2, fov_deg=360, visual_range=0)
             self.assertGreater(a.dy,0)
             self.assertAlmostEqual(math.hypot(a.dx,a.dy),2)
@@ -110,7 +129,7 @@ class MovementModelsTests(unittest.TestCase):
             with self.subTest(case=case['name']):
                 t=AgentType('A1', interaction_model='boids',
                             r_a=case.get('perception',55), separation_weight=.35,
-                            alignment_weight=1, cohesion_weight=2, max_acceleration=0)
+                            alignment_weight=1, cohesion_weight=2)
                 m=Model([t],seed=2)
                 m.env=Environment(1000,1000,bounded=False)
                 m.init_agents('A1',len(case['initial']))
@@ -146,7 +165,7 @@ class MovementModelsTests(unittest.TestCase):
             m.step(desired_speed=1,min_speed=2)
 
     def test_boids_schooling_preset_keeps_spacing_and_local_alignment(self):
-        from chimesim import metrics
+        from chimesim.analysis import metrics
         t=AgentType('A1',interaction_model='boids',r_a=55,separation_weight=.35,
                     alignment_weight=1,cohesion_weight=2)
         m=Model([t],seed=42)
@@ -165,7 +184,7 @@ class MovementModelsTests(unittest.TestCase):
         self.assertTrue(neighbours.any())
         self.assertGreater(np.mean((headings@headings.T)[neighbours]),.7)
 
-    def test_boids_legacy_separation_radius_does_not_change_neighbourhood(self):
+    def test_boids_unused_separation_radius_does_not_change_neighbourhood(self):
         results=[]
         for radius in (0,1000):
             m,a,b=self.pair('boids')
@@ -187,8 +206,8 @@ class MovementModelsTests(unittest.TestCase):
                 self.assertEqual(one['trajectories'],two['trajectories'])
                 self.assertEqual(len(one['trajectories']),12)
 
-    def test_legacy_settings_keep_extensions(self):
-        t=AgentType.from_dict('A1',{'interaction_model':'zonal','social_speed':.5})
+    def test_explicit_settings_enable_extensions(self):
+        t=AgentType.from_dict('A1',{'interaction_model':'couzin2002','restricted':False,'heading_noise_memory':.5})
         self.assertFalse(t.restricted)
         self.assertEqual(model_id(t.interaction_model),'couzin2002')
 
@@ -211,7 +230,7 @@ class ModelSelectorTests(unittest.TestCase):
     def test_interactive_switches_models_and_rebuilds_relevant_controls(self):
         import tkinter as tk
         from tkinter import ttk
-        import chimesim.ui_tk as ui
+        import chimesim.interface.interactive as ui
         errors=[];saved=[];real_tk=tk.Tk
         def children(w):
             for child in w.winfo_children():
@@ -238,23 +257,51 @@ class ModelSelectorTests(unittest.TestCase):
                     current=saved[-1]['agents']['A1']
                     self.assertTrue(current['restricted'])
                     widgets=list(children(root))
+                    options = next(w for w in widgets if isinstance(w, ttk.Combobox)
+                                   and tuple(w.cget('values')) == (CORE_OPTIONS, ALL_OPTIONS))
+                    self.assertEqual(options.get(), CORE_OPTIONS)
                     labels=[str(w.cget('text')) for w in widgets if isinstance(w,tk.Label)]
-                    if current['interaction_model'] == 'boids':
-                        toggle=next(w for w in widgets if isinstance(w,tk.Checkbutton) and w.cget('text')=='Show perception circles')
+                    headings = ('Settings', 'Simulation', 'Arena', 'Environment', 'Agents', 'Initial conditions',
+                                'Model', 'General movement', 'Display', 'Colours', 'Recording')
+                    sections = {w.cget('text'): w.master.master for w in widgets
+                                if isinstance(w, tk.Label) and w.cget('text') in headings}
+                    visible = [name for name, section in sections.items()
+                               if section.winfo_manager() == 'pack']
+                    expected = list(headings)
+                    self.assertEqual(visible, expected)
+                    packed = sections['Settings'].master.pack_slaves()
+                    self.assertEqual([name for widget in packed for name, section in sections.items()
+                                      if section == widget], expected)
+                    display_body = sections['Display'].pack_slaves()[-1]
+                    display_arrow = next(w for w in children(sections['Display'])
+                                         if isinstance(w, tk.Label) and w.cget('text') == '▾')
+                    display_arrow.event_generate('<ButtonRelease-1>')
+                    self.assertEqual(display_body.winfo_manager(), '')
+                    self.assertFalse(saved[-1]['controls_sections']['Display'])
+                    self.assertEqual(sections['Model'].winfo_manager(), 'pack')
+                    display_arrow.event_generate('<ButtonRelease-1>')
+                    self.assertEqual(display_body.winfo_manager(), 'pack')
+                    toggle=next(w for w in widgets if isinstance(w,tk.Checkbutton) and w.cget('text')=='Show visual range circles')
+                    if current['interaction_model'] != 'vicsek':
+                        self.assertEqual(toggle.winfo_manager(), 'pack')
                         toggle.invoke()
                         self.assertTrue(any(w.find_withtag('perception-circles') for w in widgets if isinstance(w,tk.Canvas)))
+                        toggle.invoke()
+                    else:
+                        self.assertEqual(toggle.master.winfo_manager(), '')
+                    if current['interaction_model'] == 'boids':
                         radius_labels=[w for w in widgets if isinstance(w,tk.Label) and
-                                       ((w.cget('text')=='Perception radius') or
-                                        (w.cget('textvariable') and w.getvar(w.cget('textvariable'))=='Perception radius'))]
+                                       ((w.cget('text')=='Boids visual range') or
+                                        (w.cget('textvariable') and w.getvar(w.cget('textvariable'))=='Boids visual range'))]
                         self.assertEqual(sum(w.master.winfo_manager()=='pack' for w in radius_labels),1)
-                        for title in ('Visual range', 'Capture distance'):
+                        for title in ('Visual range cap', 'Capture distance'):
                             label=next(w for w in widgets if isinstance(w,tk.Label) and w.cget('text')==title)
                             self.assertEqual(label.master.winfo_manager(),'')
                         boundary=next(w for w in widgets if isinstance(w,tk.Checkbutton) and w.cget('text')=='Bounded arena')
                         self.assertEqual(boundary.winfo_manager(),'')
                         self.assertFalse(any(' · mean' in label for label in labels))
                         label=next(w for w in widgets if isinstance(w,tk.Label)
-                                   and w.cget('textvariable') and w.getvar(w.cget('textvariable'))=='Maximum speed')
+                                   and w.cget('textvariable') and w.getvar(w.cget('textvariable'))=='Maximum speed (model pixels / step)')
                         speed=next(w for w in children(label.master) if isinstance(w,tk.Scale))
                         self.assertAlmostEqual(float(speed.get()),3.)
                         steering=[w for w in widgets if isinstance(w,tk.Label) and w.cget('textvariable')
@@ -263,6 +310,17 @@ class ModelSelectorTests(unittest.TestCase):
                     if current['interaction_model']=='vicsek':
                         self.assertFalse(saved[-1]['bounded'])
                         self.assertFalse(any('Social speed' in label for label in labels))
+                    if current['interaction_model'] == 'boids':
+                        options.set(ALL_OPTIONS)
+                        options.event_generate('<<ComboboxSelected>>')
+                        root.update_idletasks()
+                        self.assertFalse(saved[-1]['agents']['A1']['restricted'])
+                        self.assertEqual(sections['Environment'].winfo_manager(), 'pack')
+                        options.set(CORE_OPTIONS)
+                        options.event_generate('<<ComboboxSelected>>')
+                        root.update_idletasks()
+                        self.assertTrue(saved[-1]['agents']['A1']['restricted'])
+                        self.assertEqual(sections['Environment'].winfo_manager(), 'pack')
                     root.after(40,choose_next)
                 except BaseException as exc:
                     errors.append(exc);root.quit()
@@ -274,20 +332,31 @@ class ModelSelectorTests(unittest.TestCase):
         if errors: raise errors[0]
 
     def test_dataset_gui_model_choices_round_trip(self):
-        from chimesim.ui_simulation import SimulationSetup
+        from tkinter import ttk
+        from chimesim.interface.batch_setup import SimulationSetup
         app=SimulationSetup()
         try:
+            row = next(w for w in app.environment.winfo_children() if isinstance(w, ttk.Frame)
+                       and any(isinstance(c, ttk.Label) and c.cget('text') == 'Parameter options'
+                               for c in w.winfo_children()))
+            options = next(w for w in row.winfo_children() if isinstance(w, ttk.Combobox))
             for kind in MODELS:
                 scenario=chimesim.settings(source='defaults',model=kind,environment={'bounded':False},agents={'A1':{'n':3}})
                 app.apply_settings(scenario)
                 config=app.configuration()
                 self.assertEqual(config['agents']['A1']['interaction_model'],kind)
                 self.assertTrue(config['agents']['A1']['restricted'])
+                self.assertEqual(options.get(), CORE_OPTIONS)
                 if kind == 'boids':
                     for key in ('visual_range','capture_distance','wall_avoid_radius','wall_strength','thigmotaxis','mask'):
                         self.assertEqual(app.entries[key].master.winfo_manager(),'')
                     self.assertEqual(app.boundary_check.winfo_manager(),'')
                     self.assertEqual(app.mask_button.winfo_manager(),'')
                     self.assertAlmostEqual(config['agents']['A1']['speed_scale'],1.)
+                    options.set(ALL_OPTIONS)
+                    options.event_generate('<<ComboboxSelected>>')
+                    app.update_idletasks()
+                    self.assertFalse(app.configuration()['agents']['A1']['restricted'])
+                    self.assertEqual(app.mask_button.winfo_manager(), 'pack')
         finally:
             app.destroy()

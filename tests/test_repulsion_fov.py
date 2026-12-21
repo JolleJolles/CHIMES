@@ -4,21 +4,21 @@ import unittest
 from unittest.mock import patch
 import numpy as np
 from chimesim import settings, simulate
-from chimesim.agents import AgentType, Boid
-from chimesim.model import Model
-from chimesim.environment import Environment
+from chimesim.core.agents import AgentType, Agent
+from chimesim.core.simulation import Model
+from chimesim.core.environment import Environment
 
 
 class RepulsionTests(unittest.TestCase):
-    def model(self, kind='zonal'):
-        kind_type=AgentType('A1',noise=0,max_turn=math.pi,r_r=5,r_o=6,r_a=10,interaction_model=kind)
+    def model(self, kind='couzin2002'):
+        kind_type=AgentType('A1', restricted=False,noise=0,max_turn=math.pi,r_r=5,r_o=6,r_a=10,interaction_model="couzin2002",neighbour_selection="voronoi" if kind=="voronoi" else "model")
         model=Model([kind_type],seed=4)
         model.env=Environment(100,100,bounded=False,avoid_strength=0)
-        model.groups['A1']=[Boid(0,50,50,1,0,kind_type),Boid(1,48,48,1,0,kind_type)]
+        model.groups['A1']=[Agent(0,50,50,1,0,kind_type),Agent(1,48,48,1,0,kind_type)]
         return model
 
     def test_omni_repulsion_sees_behind_without_widening_alignment(self):
-        for kind in ('zonal','voronoi'):
+        for kind in ('couzin2002','voronoi'):
             narrow,omni=self.model(kind),self.model(kind)
             narrow.step(0,1,fov_deg=90)
             omni.step(0,1,fov_deg=90,repulsion_fov_deg=360)

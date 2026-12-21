@@ -2,9 +2,8 @@
 import math
 import unittest
 from types import SimpleNamespace
-import numpy as np
-from chimesim.environment import Environment
-from chimesim.perception import perceive
+from chimesim.core.environment import Environment
+from chimesim.core.perception import perceive
 
 
 def agents(points, size=6, heading=0):

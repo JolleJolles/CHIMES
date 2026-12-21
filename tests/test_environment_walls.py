@@ -2,8 +2,8 @@
 import unittest
 from types import SimpleNamespace
 import numpy as np
-from chimesim.environment import Environment
-from chimesim.metrics import spatial_groups
+from chimesim.core.environment import Environment
+from chimesim.analysis.metrics import spatial_groups
 
 
 class EnvironmentWallTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class EnvironmentWallTests(unittest.TestCase):
         np.testing.assert_array_equal(velocity, [[0, 2]])
 
     def test_fill_uses_arena_edges_and_spawns_only_in_white(self):
-        from chimesim.environment_drawing import fill_region
+        from chimesim.interface.environment_drawing import fill_region
         env = Environment(100, 100, bounded=False, wall_shapes=[
             dict(kind='Brush', points=[[.5, 0], [.5, 1]], width=.08)])
         original = env._wall.copy()
@@ -58,7 +58,7 @@ class EnvironmentWallTests(unittest.TestCase):
         self.assertTrue(env.has_mask)
 
     def test_closed_brush_fill_preserves_outline_on_second_click(self):
-        from chimesim.environment_drawing import fill_region
+        from chimesim.interface.environment_drawing import fill_region
         env = Environment(100, 100, wall_shapes=[dict(kind='Brush',
             points=[[.2, .2], [.8, .2], [.8, .8], [.2, .8], [.2, .2]], width=.08)])
         original = env._wall.copy()
@@ -68,7 +68,7 @@ class EnvironmentWallTests(unittest.TestCase):
         np.testing.assert_array_equal(env._wall, original)
 
     def test_nearly_closed_circle_fills_without_leaking_and_renders_smoothly(self):
-        from chimesim.environment_drawing import fill_region, _filled_image
+        from chimesim.interface.environment_drawing import fill_region, _filled_image
         angles = np.linspace(0, 2 * np.pi - .08, 100)
         points = np.column_stack((.5 + .35 * np.cos(angles), .5 + .35 * np.sin(angles))).tolist()
         env = Environment(400, 400, wall_shapes=[dict(kind='Brush', points=points, width=.015)])
@@ -82,27 +82,17 @@ class EnvironmentWallTests(unittest.TestCase):
         env.set_walls(shapes=env.wall_shapes + [fill_region(env, [.5, .5])])
         np.testing.assert_array_equal(np.array(_filled_image(env)), original_visual)
 
-    def test_legacy_fill_reconstructs_smooth_boundary_and_toggles(self):
-        from chimesim.environment_drawing import fill_region, _filled_image
-        angles = np.linspace(0, 2 * np.pi, 90)
-        points = np.column_stack((.5 + .32 * np.cos(angles), .5 + .32 * np.sin(angles))).tolist()
-        env = Environment(200, 200, wall_shapes=[dict(kind='Brush', points=points, width=.04)])
-        baseline = np.array(_filled_image(env))
+    def test_filled_region_requires_seed(self):
+        from chimesim.interface.environment_drawing import fill_region
+        env = Environment(200, 200)
         fill = fill_region(env, [.05, .05])
-        modern = dict(fill)
         fill.pop('seed')
-        outline = list(env.wall_shapes)
-        env.set_walls(shapes=outline + [modern])
-        expected = np.array(_filled_image(env))
-        env.set_walls(shapes=outline + [fill])
-        np.testing.assert_array_equal(np.array(_filled_image(env)), expected)
-        erased = dict(fill, solid=False)
-        env.set_walls(shapes=outline + [fill, erased])
-        np.testing.assert_array_equal(np.array(_filled_image(env)), baseline)
+        with self.assertRaisesRegex(ValueError, 'Invalid filled region seed'):
+            env.set_walls(shapes=[fill])
 
     def test_display_contours_preserve_holes_and_touching_components(self):
         from PIL import Image
-        from chimesim.environment_drawing import _image_contours
+        from chimesim.interface.environment_drawing import _image_contours
         image = np.full((20, 20), 255, dtype=np.uint8)
         image[2:15, 2:15] = 0
         image[5:9, 5:9] = 255

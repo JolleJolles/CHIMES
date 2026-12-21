@@ -1,23 +1,22 @@
 """Directed steering, opt-in capture and migration of old saved scenarios."""
 import math
 import unittest
-import numpy as np
 from chimesim import settings, simulate
-from chimesim.agents import AgentType, Boid
-from chimesim.environment import Environment
-from chimesim.model import Model
+from chimesim.core.agents import AgentType, Agent
+from chimesim.core.environment import Environment
+from chimesim.core.simulation import Model
 
 
 class RelationshipTests(unittest.TestCase):
     def model(self, relationship='pursues', *, bounded=True, reverse=False, wall=False):
-        first=AgentType('A1',noise=0,max_turn=.1,r_r=0,r_o=0,r_a=100,flee_dist=100,
+        first=AgentType('A1', restricted=False,noise=0,max_turn=.1,r_r=0,r_o=0,r_a=100,flee_dist=100,
                         **{relationship:['A2']})
-        other=AgentType('A2',noise=0,max_turn=0)
+        other=AgentType('A2', restricted=False,noise=0,max_turn=0)
         model=Model([other,first] if reverse else [first,other],seed=3)
         model.env=Environment(200,200,bounded=bounded,avoid_strength=0,
                               wall_shapes=[{'kind':'Rectangle','points':[[.55,0],[.6,1]]}] if wall else [])
-        model.groups['A1']=[Boid(0,100,100,0,3,first)]
-        model.groups['A2']=[Boid(1,130,100,0,3,other)]
+        model.groups['A1']=[Agent(0,100,100,0,3,first)]
+        model.groups['A2']=[Agent(1,130,100,0,3,other)]
         return model
 
     def test_pursuit_and_fleeing_turn_oppositely_within_limit(self):
@@ -85,24 +84,22 @@ class RelationshipTests(unittest.TestCase):
             with self.subTest(values=values),self.assertRaises(ValueError):
                 settings(source='defaults',agents={'A1':values,'A2':{}})
 
-    def test_old_settings_migrate_to_nonlethal_pursuit_and_new_settings_roundtrip(self):
-        scenario=settings(source={'catch_dist':40,'agents':{'A1':{'n':1,'hunts':['A2']},'A2':{'n':1}}})
+    def test_nonlethal_pursuit_settings_roundtrip(self):
+        scenario=settings(source={'capture_distance':40,'agents':{'A1':{'n':1,'pursues':['A2'],'restricted':False},'A2':{'n':1}}})
         self.assertEqual(scenario['movement']['capture_distance'],40)
-        self.assertNotIn('catch_dist',scenario['movement'])
         self.assertEqual(scenario['agents']['A1']['pursues'],['A2'])
         self.assertEqual(scenario['agents']['A1']['captures'],[])
-        self.assertNotIn('hunts',scenario['agents']['A1'])
         self.assertEqual(settings(source=scenario),scenario)
         out=simulate(settings=scenario,n_steps=2,burn_in=0,seed=3,verbose=False)
         self.assertEqual(out['summary'][-1]['A2_n'],1)
 
     def test_capture_exports_keep_initial_individuals_but_end_trajectories(self):
         from unittest.mock import patch
-        from chimesim.agents import Boid
+        from chimesim.core.agents import Agent
         def initialise(model,name,n):
             kind=model.agent_types[name]
-            model.groups[name]=[Boid(0 if name=='A1' else 1,100,100,1,0,kind)]
-        scenario=settings(source='defaults',agents={'A1':{'n':1,'captures':['A2']},'A2':{'n':1}})
+            model.groups[name]=[Agent(0 if name=='A1' else 1,100,100,1,0,kind)]
+        scenario=settings(source='defaults',agents={'A1':{'n':1,'restricted':False,'captures':['A2']},'A2':{'n':1,'restricted':False}})
         with patch.object(Model,'init_agents',initialise):
             result=simulate(settings=scenario,n_steps=2,burn_in=0,save_trajectories=True,seed=2,verbose=False)
         self.assertEqual(len(result['individuals']),2)

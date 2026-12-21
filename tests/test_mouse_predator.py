@@ -1,17 +1,17 @@
 """External mouse threats share perception but never become captured agents."""
 import unittest
 import math
-from chimesim.agents import AgentType, Boid
-from chimesim.model import Model
-from chimesim.environment import Environment
-from chimesim.ui_events import arena_pointer
+from chimesim.core.agents import AgentType, Agent
+from chimesim.core.simulation import Model
+from chimesim.core.environment import Environment
+from chimesim.interface.widgets import arena_pointer
 
 
 class MousePredatorTests(unittest.TestCase):
     def model(self):
-        t=AgentType('A1',noise=0,max_turn=.1)
+        t=AgentType('A1', restricted=False,noise=0,max_turn=.1)
         m=Model([t]);m.env=Environment(200,200,avoid_strength=0)
-        m.groups['A1']=[Boid(0,100,100,0,3,t)]
+        m.groups['A1']=[Agent(0,100,100,0,3,t)]
         return m
 
     def test_external_threat_needs_no_type_relationship_and_never_captures(self):

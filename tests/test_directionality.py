@@ -2,15 +2,15 @@
 import unittest
 import numpy as np
 from chimesim import simulate
-from chimesim.agents import AgentType
-from chimesim.model import Model
-from chimesim.environment import Environment
+from chimesim.core.agents import AgentType
+from chimesim.core.simulation import Model
+from chimesim.core.environment import Environment
 
 
 class DirectionalityTests(unittest.TestCase):
     def test_zero_detection_removes_social_hunting_and_fleeing_steering(self):
-        a = AgentType('A1', noise=0, pursues={'A2'})
-        b = AgentType('A2', noise=0)
+        a = AgentType('A1', restricted=False, noise=0, pursues={'A2'})
+        b = AgentType('A2', restricted=False, noise=0)
         model = Model([a, b], seed=7)
         model.env = Environment(400, 400, bounded=False)
         model.init_agents('A1', 1); model.init_agents('A2', 1)
@@ -24,7 +24,7 @@ class DirectionalityTests(unittest.TestCase):
 
     def test_visual_cutoff_and_multiplier_limit_direction_response(self):
         for multiplier, expected_turn in [(0, False), (.5, False), (2, True)]:
-            t = AgentType('A1', noise=0, r_r=0, r_o=0, r_a=100, visual_range_multiplier=multiplier)
+            t = AgentType('A1', restricted=False, noise=0, r_r=0, r_o=0, r_a=100, visual_range_multiplier=multiplier)
             m = Model([t], seed=12);m.env = Environment(400, 400, bounded=False);m.init_agents('A1', 2)
             first, other = m.all_agents
             first.x, first.y, first.dx, first.dy = 100, 100, 0, 3
@@ -49,7 +49,7 @@ class DirectionalityTests(unittest.TestCase):
     def test_correlated_errors_retain_stationary_spread_with_persistent_turns(self):
         correlations = []
         for memory in (0, 10):
-            t = AgentType('A1', noise=.03, max_turn=np.pi, heading_noise_memory=memory)
+            t = AgentType('A1', restricted=False, noise=.03, max_turn=np.pi, heading_noise_memory=memory)
             m = Model([t], seed=12);m.env = Environment(400, 400, bounded=False);m.init_agents('A1', 1)
             a = m.all_agents[0];turns=[]
             for _ in range(1800):
