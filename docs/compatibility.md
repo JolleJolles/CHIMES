@@ -6,7 +6,7 @@ For sharing CHIMES, use the latest **Python 3.12** patch release with working Tk
 
 - Existing macOS/Python 3.9 environment: model tests and real Tk GUI checks, including recording/export and reopening.
 - Fresh macOS/Python 3.11 and 3.12 environments: model/perception/wall tests pass with newly resolved scientific dependencies. The maintainer additionally confirmed the GUI works well on both versions using python.org installations with Tkinter on an Intel iMac running Sequoia.
-- The 0.4.0 GitHub Actions run passed model checks on Linux and Windows with Python 3.11–3.14, and macOS with Python 3.12–3.14. Linux GUI checks passed. Windows GUI assertions passed but Tk crashed during background-thread cleanup; the shutdown fix needs confirmation on Windows. The macOS 3.11 and GUI jobs were cancelled.
+- The 0.4.0 GitHub Actions run passed model checks on Linux and Windows with Python 3.11–3.14, and macOS with Python 3.12–3.14. Linux GUI checks passed. Windows GUI assertions passed but Tk crashed during background-thread cleanup; the first rerun after the shutdown fix timed out in the Windows GUI job. Follow-up: verify repeated opening, closing and background analysis on Windows, and diagnose the remaining timeout. The macOS 3.11 and GUI jobs were cancelled.
 - Python 3.15: a non-blocking Linux job explores availability and compatibility, without claiming support.
 
 The declared Python minimum stays at 3.9 so existing notebook environments are not broken. The workflow retains a Python 3.9 regression job on Ubuntu 24.04, where the interpreter is available. Do not change the minimum or advertise verified cross-platform support until the relevant jobs pass.
