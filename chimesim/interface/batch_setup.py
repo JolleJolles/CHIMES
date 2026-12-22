@@ -206,7 +206,11 @@ class SimulationSetup(tk.Tk):
 
     def destroy(self):
         # Remove polling callbacks before a subsequent Tk session is opened.
-        for callback in self.tk.call('after', 'info'):
+        if self.worker is not None:
+            self.cancel_event.set()
+            self.worker.join()
+            self.worker = None
+        for callback in self.tk.splitlist(self.tk.call('after', 'info')):
             self.after_cancel(callback)
         super().destroy()
 
@@ -553,12 +557,17 @@ class SimulationSetup(tk.Tk):
         self.cancel_button.configure(state='normal')
         self.exit_button.configure(state='normal')
 
+        # Give the worker only simulation inputs, a queue and a cancellation event.
+        messages, cancel_event = self.messages, self.cancel_event
+
         def work():
             try:
-                result=run_experiment(config,output,conditions=conditions,performance=performance,progress=lambda value:self.messages.put(('progress',value)),
-                                      should_cancel=self.cancel_event.is_set)
-                self.messages.put(('done',result))
-            except Exception as exc:self.messages.put(('error',str(exc)))
+                result = run_experiment(config, output, conditions=conditions, performance=performance,
+                                        progress=lambda value: messages.put(('progress', value)),
+                                        should_cancel=cancel_event.is_set)
+                messages.put(('done', result))
+            except Exception as exc:
+                messages.put(('error', str(exc)))
         # Collect closed Tk sessions here, before a worker can collect their variables.
         gc.collect()
         self.worker=threading.Thread(target=work,name='chimesim-experiment',daemon=True);self.worker.start()
@@ -580,7 +589,9 @@ class SimulationSetup(tk.Tk):
                     self.timing.set(f"Elapsed {data['elapsed']:.0f}s"+(f" · Estimated remaining {remaining:.0f}s" if remaining is not None else ''))
                 else:
                     for widget,old_state in self.disabled:widget.configure(state=old_state)
-                    self.cancel_button.configure(state='disabled');self.worker=None
+                    self.worker.join()
+                    self.worker = None
+                    self.cancel_button.configure(state='disabled')
                     if kind=='done':
                         self.result=data
                         self.timing.set(f"{data['completed_steps']:,} steps in {data['elapsed_seconds']:.1f}s · {data['steps_per_second']:,.1f} steps/s")

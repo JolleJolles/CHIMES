@@ -1,5 +1,6 @@
 """Interactive windows for viewing a fixed arena and controlling its model."""
 
+import gc
 import tkinter as tk
 from tkinter import messagebox, filedialog, colorchooser
 import time
@@ -119,6 +120,8 @@ def interactive(agent_types=None, log=False, mask=None, bounded=None, settings=N
                      window_width=window_width, window_height=window_height, interface=interface)
     while True:
         rows, loaded = _interactive_session(**arguments)
+        # Release closed-window reference cycles on the Tk thread before reopening.
+        gc.collect()
         if loaded is None:
             return rows
         arguments = dict(settings=loaded, log=log)

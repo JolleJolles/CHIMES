@@ -144,4 +144,5 @@ class VisualNetwork:
         self.closed = True
         if self.poll is not None:
             self.canvas.after_cancel(self.poll)
-        self.executor.shutdown(wait=False, cancel_futures=True)
+        # Finish background calculations before releasing the Tk session.
+        self.executor.shutdown(wait=True, cancel_futures=True)

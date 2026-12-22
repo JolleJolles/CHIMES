@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fix background worker shutdown when closing and reopening Tk windows, and use Ubuntu 24.04 for the Python 3.9 compatibility job.
+
 ## [0.4.0] - 2026-12-21
 
 - Replace the single tutorial notebook with six independent notebooks covering interactive exploration, movement models, individual variation, environments, batch simulations and analysis.

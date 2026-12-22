@@ -1,5 +1,6 @@
 """Streaming experiment output and a separate no-code batch-runner entry point."""
 import csv
+import gc
 from datetime import datetime
 import json
 from pathlib import Path
@@ -107,7 +108,11 @@ def launch(settings=None, conditions=None, performance=False):
         raise RuntimeError('The experiment runner requires Python with Tkinter installed') from exc
     app = SimulationSetup(settings=resolved, conditions=conditions, **({"performance": True} if performance else {}))
     app.mainloop()
-    return app.result
+    result = app.result
+    del app
+    # The closed GUI may contain cycles involving Tk variables.
+    gc.collect()
+    return result
 
 
 def main():

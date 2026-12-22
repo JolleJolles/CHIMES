@@ -146,7 +146,8 @@ class PositionHistory:
             self.window.after_cancel(self.poll_id)
             self.poll_id = None
         self.generation += 1
-        self.executor.shutdown(wait=False, cancel_futures=True)
+        # Finish background calculations before releasing the Tk session.
+        self.executor.shutdown(wait=True, cancel_futures=True)
 
     def change_view(self):
         self.render()
